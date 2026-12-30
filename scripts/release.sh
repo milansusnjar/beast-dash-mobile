@@ -68,6 +68,9 @@ case "${1:-status}" in
     scripts/update.sh build || BUILT=$?
     wait "$CHECK" || { tail -40 build/check.log; fail "the check is red, nothing is published"; }
     [ "$BUILT" = 0 ] || fail "no update was made. When it says to ship a new native binary: scripts/release.sh store"
+    PORT="$(node -e 'const s = require("net").createServer().listen(0, "127.0.0.1", () => { console.log(s.address().port); s.close(); })')"
+    "$DASH/bin/gate.sh" "$PORT" > build/gate.log 2>&1 || { tail -40 build/gate.log; fail "the dashboard gate is red, nothing is published"; }
+    sed -n '/FLAKY/p' build/gate.log
     scripts/update.sh publish
     BEAST_RELEASING=1 git push -q origin HEAD:main
     cp build/update/app-update.json "$DASH/app-update.json"
