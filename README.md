@@ -31,7 +31,7 @@ The import rules between these are in [CLAUDE.md](CLAUDE.md#module-boundary).
 
 | Command | What it does |
 |---|---|
-| `bun run check` | typecheck and `bun test tests`. No device. |
+| `bun run check` | typecheck and `bun test --parallel tests`. No device. |
 | `scripts/android.sh harness` | harness tests on the emulator |
 | `scripts/android.sh release` | release APK, 16 KB page check, install and start on the emulator |
 | `scripts/ios.sh harness` | harness tests on the simulator, on the Mac |

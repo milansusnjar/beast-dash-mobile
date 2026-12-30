@@ -24,7 +24,7 @@ Do not change them: they cannot move after the first upload.
 
 ## Commands
 
-- `bun run check`: typecheck and `bun test tests` (with the boundary test). No device.
+- `bun run check`: typecheck and `bun test --parallel tests` (with the boundary test). No device.
 - `scripts/android.sh harness|release|bundle|shot <name>`: on the emulator. `bundle` makes the signed AAB for Google Play. `release` also checks 16 KB page alignment. It signs with the upload key from `~/.config/beast-dash-mobile/signing.properties`; without that file the APK is unsigned and does not install.
 - `scripts/ios.sh harness|release|test|shot <name>`: copies the folder to the Mac over ssh and runs on the simulator "Beast Mobile". `test` runs the Swift tests in `ios/Tests`.
 - `scripts/ios.sh archive`: a signed archive of the app and the push extension, made in the Mac's logged-in session, with its signature and Info.plist checked. `upload` sends that archive to TestFlight and gives it to every tester group (`tools/testers.ts`); run it only when the owner said so.
