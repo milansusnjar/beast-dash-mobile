@@ -63,6 +63,7 @@ export interface Api {
   iconUrl(icon: string): string;
   siteIconUrl(host: string): string;
   pull(repo: string, number: number): Promise<Reply<Pull>>;
+  clientLog(entry: { ua: string; msg: string; where: string }): Promise<Reply<WriteReply>>;
   headers(): Record<string, string>;
 }
 
@@ -144,6 +145,7 @@ export function createApi(ports: Pick<Ports, 'http' | 'after'>, server: Pick<Ser
     iconUrl: icon => `${root}${icon}`,
     siteIconUrl: host => address('site-icon', { host }),
     pull: (repo, number) => get('pull', { repo, number }),
+    clientLog: entry => post('clientlog', entry),
     headers,
   };
 }

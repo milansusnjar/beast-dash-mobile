@@ -163,6 +163,7 @@ async function walk(ports: Pick<Ports, 'http' | 'after'>, server: Pick<Server, '
   good(await api.planRestore(good(await api.planArchive(plans[0]!.id)).id));
   good(await api.watching('phone-1', idle, true));
   good(await api.claudeSeen(idle));
+  await api.clientLog({ ua: 'Beast Dash app', msg: 'Error: a', where: 'Chats' });
   expect(await call(`paste-image?ext=jpg&session=${idle}`, new ArrayBuffer(12))).toBe(200);
   expect(await call('transcribe')).toBe(found);
   expect(await write('transcribe/warm', {})).toMatchObject({ kind: 'ok' });
@@ -353,6 +354,7 @@ describe('the routes', () => {
       siteIconUrl: () => ports.http({ method: 'GET', url: api.siteIconUrl('a.com') }),
       pull: () => api.pull('a/b', 1),
       appVersions: () => api.appVersions(),
+      clientLog: () => api.clientLog({ ua: 'a', msg: 'b', where: 'c' }),
       headers: () => api.headers(),
     };
     for (const call of Object.values(every)) await call();

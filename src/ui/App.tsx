@@ -3,6 +3,7 @@ import { BDChrome } from 'app-bdchrome'
 import { BDMedia } from 'app-bdmedia'
 import { createNavigationContainerRef, type InitialState, type NavigationContainerRefWithCurrent } from '@react-navigation/core'
 import { createStackNavigator, NavigationContainer, useNavigation, type StackNavigationProp } from 'nitro-ui-navigation'
+import { Platform } from 'nitro-ui-core'
 import { Keyboard, useKeyboardInset, View } from 'nitro-ui-renderer'
 import type { Image } from 'nitro-ui-renderer/hybrids'
 import { createApi, type Api } from '../core/api'
@@ -11,6 +12,7 @@ import { createAttachments, type Attachments } from '../core/attachments'
 import { createCache } from '../core/cache'
 import { createChat, streamOver } from '../core/chat'
 import { createConnection } from '../core/connection'
+import { createCrashes } from '../core/crashes'
 import type { Chat as ChatModel, Ports, Server, TranscriptPage } from '../core/contract'
 import { createDemo } from '../core/demo'
 import { createDictation, type Dictation, type Recorder } from '../core/dictation'
@@ -101,6 +103,8 @@ export type Device = {
   usePush: (screen: PushScreen) => void
   updates?: Updates
 }
+
+export const crashes = createCrashes(ports, `Beast Dash app ${Platform.OS} ${APP_VERSION} (${BUILD})`)
 
 const media = new BDMedia()
 const phone: Device = { ports, media, icons: iconRenderer(), viewer, scan: () => media.scanCode(), copy: copyText, report: (report) => sendReport(ports, APP_VERSION, report), push, usePush, updates: createUpdates({ build: BUILD, installed, started: confirmStarted, restart }) }
@@ -753,6 +757,7 @@ function Root({ device, links, navigation, onDisconnected, onDemo, onLeaveDemo }
   const track = () => {
     device.viewer?.close()
     const route = container.getCurrentRoute()
+    if (route) crashes.at(route.name)
     const params = route?.params as { name?: string } | undefined
     if (route?.name !== 'File' && route?.name !== 'SignIn') setChat(params?.name ?? null)
     const open = container.getRootState()?.routes.some(({ name }) => name === 'Pair') ?? false

@@ -528,6 +528,7 @@ const WRITES = {
     const ok = /^[A-Za-z0-9_-]{6,40}$/.test(b.id) && (b.session === null || typeof b.session === 'string');
     return ok ? [200, { ok }] : [400, { ok }];
   },
+  clientlog: () => [200, { ok: true }],
   'claude-seen'(b) {
     if (!files[b.session]) return [200, { ok: true, seenAt: 0 }];
     setClaude(b.session, { seenAt: Date.now(), unseen: false });
@@ -558,7 +559,7 @@ const WRITES = {
     return WRITES['hl-answer']({ session: b.session, rid: req.rid, decision: b.choice });
   },
 };
-const QUIET = new Set(['watching', 'claude-seen', 'transcribe/warm']);
+const QUIET = new Set(['watching', 'claude-seen', 'clientlog', 'transcribe/warm']);
 const UPLOADS = {
   'paste-image'(data, q) {
     const ext = q.get('ext') || 'png', given = path.basename(q.get('name') || `paste.${ext}`), stem = path.basename(given, path.extname(given)), dir = '/home/demo/dev/.pasted/demo/';

@@ -1,6 +1,9 @@
 import { Application, processColor, renderRoot, ViewController, Window } from 'nitro-ui-renderer'
-import { App } from './ui/App'
+import { catchErrors } from './platform/crashes'
+import { App, crashes } from './ui/App'
 import { color } from './ui/theme'
+
+catchErrors(crashes.report)
 
 // registerApp paints the root view white, and that shows around the screens while they move.
 Application.registerRoot((scene) => {
