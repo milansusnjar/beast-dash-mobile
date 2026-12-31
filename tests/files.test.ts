@@ -34,6 +34,12 @@ describe('paths a chat can open', () => {
     expect(filePath('/home/demo/dev/shop-wt/a.ts:12:4', STATE)).toEqual({ path: '/home/demo/dev/shop-wt/a.ts', line: 12 })
   })
 
+  test('are a picture or a video in any dev folder that is not hidden', () => {
+    for (const path of ['/home/demo/dev/other/out/a.png', '/home/demo/dev/other/a.mp4']) expect(filePath(path, STATE)).toEqual({ path })
+    for (const raw of ['/home/demo/dev/.hidden/a.png', '/home/demo/dev/other/.cache/a.png', '/home/demo/dev2/a.png', '/home/demo/dev/other/../../a.png'])
+      expect(filePath(raw, STATE)).toBeNull()
+  })
+
   test('are nowhere else, have an extension and do not climb', () => {
     for (const raw of ['/tmp/a.txt', '~/a.txt', '/home/demo/dev/other/a.ts', '/home/demo/dev/shop.ts', '~/Downloads/../a.txt', '~/Downloads/..', '~/Downloads/readme', '~/Downloads/.env', 'Downloads/a.txt', '~/Downloads/a.txt\n', 'https://example.com/a.txt'])
       expect(filePath(raw, STATE)).toBeNull()

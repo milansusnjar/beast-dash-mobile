@@ -50,11 +50,16 @@ const rootsOf = (state: Roots): string[] => {
 
 export const rootsKey = (state: Roots): string => [state?.host?.home, ...rootsOf(state)].join('\n')
 
+const isLoosePicture = (path: string, state: Roots): boolean => {
+  const dev = state?.host?.devRoot
+  return !!dev && path.startsWith(`${dev}/`) && !path.slice(dev.length).includes('/.') && (isPicture(path) || isVideo(path))
+}
+
 export function filePath(raw: string, state: Roots): FileTarget | null {
   const [, written, line] = /^([\s\S]*?)(?::(\d+)(?::\d+)?)?$/.exec(raw)!
   const path = written!.startsWith('~/') ? `${state?.host?.home}${written!.slice(1)}` : written!
   if (!/[^/]\.[A-Za-z0-9]{1,8}$/.test(path) || /(^|\/)\.\.(\/|$)|[\r\n\u2028\u2029]|\p{Surrogate}/u.test(path)) return null
-  if (!rootsOf(state).some(root => path.startsWith(`${root}/`))) return null
+  if (!rootsOf(state).some(root => path.startsWith(`${root}/`)) && !isLoosePicture(path, state)) return null
   return line ? { path, line: Number(line) } : { path }
 }
 
