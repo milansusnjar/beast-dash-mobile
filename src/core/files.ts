@@ -50,10 +50,9 @@ const rootsOf = (state: Roots): string[] => {
 
 export const rootsKey = (state: Roots): string => [state?.host?.home, ...rootsOf(state)].join('\n')
 
-const isLoosePicture = (path: string, state: Roots): boolean => {
-  const dev = state?.host?.devRoot
-  return !!dev && path.startsWith(`${dev}/`) && !path.slice(dev.length).includes('/.') && (isPicture(path) || isVideo(path))
-}
+const isLoosePicture = (path: string, state: Roots): boolean =>
+  (isPicture(path) || SHARED_CHAT.isVideo(path)) &&
+  [state?.host?.devRoot, state?.host?.devRootReal].some(dev => !!dev && path.startsWith(`${dev}/`) && !path.slice(dev.length).includes('/.'))
 
 export function filePath(raw: string, state: Roots): FileTarget | null {
   const [, written, line] = /^([\s\S]*?)(?::(\d+)(?::\d+)?)?$/.exec(raw)!

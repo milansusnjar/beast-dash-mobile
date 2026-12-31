@@ -147,6 +147,7 @@ declare const SHARED_CHAT: {
   pullCard(pull: { repo: string; number: number; title: string; author: string | null; state: string } | null | undefined): SHARED_CHAT.PullCard | null;
   fileOf(href: string, text?: string): { path: string; line: number | null; label: string };
   fileAddress(path: string, line?: number | null): string;
+  isVideo(path: string): boolean;
   pictureText(text: string, resolve: (path: string) => string | null, shown?: Set<string>): { text: string; shown: Set<string> };
   pictureTile(size: SHARED_CHAT.Size | null | undefined, available: number): SHARED_CHAT.Size & { picture: SHARED_CHAT.Size | null };
   pictureGrid(count: number, available: number): SHARED_CHAT.PictureGrid;

@@ -8,6 +8,13 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 26123104,
+    date: '31 December 2026',
+    items: [
+      { title: 'Links to pictures', text: 'They also open when your dev folder is a link to another place. A video the dashboard cannot play is no longer a link that fails.' },
+    ],
+  },
+  {
     build: 26123103,
     date: '31 December 2026',
     items: [

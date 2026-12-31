@@ -466,6 +466,7 @@ export interface Host {
   hostname: string;
   home: string;
   devRoot: string;
+  devRootReal?: string;
   startedAt: number;
   accounts: string[];
 }

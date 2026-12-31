@@ -36,8 +36,15 @@ describe('paths a chat can open', () => {
 
   test('are a picture or a video in any dev folder that is not hidden', () => {
     for (const path of ['/home/demo/dev/other/out/a.png', '/home/demo/dev/other/a.mp4']) expect(filePath(path, STATE)).toEqual({ path })
-    for (const raw of ['/home/demo/dev/.hidden/a.png', '/home/demo/dev/other/.cache/a.png', '/home/demo/dev2/a.png', '/home/demo/dev/other/../../a.png'])
+    for (const raw of ['/home/demo/dev/.hidden/a.png', '/home/demo/dev/other/.cache/a.png', '/home/demo/dev2/a.png', '/home/demo/dev/other/../../a.png', '/home/demo/dev/other/a.mkv', '/home/demo/dev/other/a.m4v'])
       expect(filePath(raw, STATE)).toBeNull()
+  })
+
+  test('are also named by the real path of a dev folder that is a link', () => {
+    const linked = { ...STATE, host: { ...STATE!.host, devRootReal: '/disk/dev' } } as DashState
+    expect(filePath('/disk/dev/other/a.png', linked)).toEqual({ path: '/disk/dev/other/a.png' })
+    for (const raw of ['/disk/dev/.hidden/a.png', '/disk/dev/other/a.ts', '/disk/a.png']) expect(filePath(raw, linked)).toBeNull()
+    expect(filePath('/disk/dev/other/a.png', STATE)).toBeNull()
   })
 
   test('are nowhere else, have an extension and do not climb', () => {
