@@ -18,7 +18,7 @@
     "android": "nitro-ui android",
     "typecheck": "tsc --noEmit",
     "check": "bun run typecheck && bun test --parallel tests",
-    "gate": "bun run check && scripts/android.sh harness && scripts/ios.sh harness && scripts/android.sh release && scripts/ios.sh release"
+    "gate": "bun run check && scripts/android.sh harness all && scripts/ios.sh harness all && scripts/android.sh release && scripts/ios.sh release"
   },
   "dependencies": {
     "@react-navigation/core": "7.24.0",

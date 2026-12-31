@@ -33,10 +33,11 @@ check_pages() {
 
 case "${1:-}" in
   harness)
+    [[ " ${*:2} " != *"  "* && " ${*:2} " != *" harness "* ]] || { echo "Usage: scripts/android.sh harness <regex on tests/harness/<name>.harness.tsx>… | harness all" >&2; exit 1; }
+    [ "${*:2}" != all ] || set -- harness '^(?!.*/upload)'
     device
     # A release build has the upload key's signature, and the debug build cannot replace it.
     adb -s "$SERIAL" shell run-as "$APP_ID" true 2>/dev/null || adb -s "$SERIAL" uninstall "$APP_ID" >/dev/null || true
-    [ $# -gt 1 ] || set -- harness '^(?!.*/upload)'
     bun run nitro-ui prepare
     BUILDS="$HOME/.cache/beast-dash-mobile/harness"
     BUILT="$BUILDS/android-$(bun run nitro-ui fingerprint --platform android | awk 'END { print $NF }').apk"

@@ -32,9 +32,9 @@ The import rules between these are in [CLAUDE.md](CLAUDE.md#module-boundary).
 | Command | What it does |
 |---|---|
 | `bun run check` | typecheck and `bun test --parallel tests`. No device. |
-| `scripts/android.sh harness` | harness tests on the emulator |
+| `scripts/android.sh harness <file>…` | harness tests on the emulator |
 | `scripts/android.sh release` | release APK, 16 KB page check, install and start on the emulator |
-| `scripts/ios.sh harness` | harness tests on the simulator, on the Mac |
+| `scripts/ios.sh harness <file>…` | harness tests on the simulator, on the Mac |
 | `scripts/ios.sh release` | release build on the simulator |
 | `scripts/ios.sh test` | Swift tests in `ios/Tests` |
 | `scripts/android.sh shot <name>`, `scripts/ios.sh shot <name>` | screenshot into `~/Downloads` |
@@ -42,7 +42,7 @@ The import rules between these are in [CLAUDE.md](CLAUDE.md#module-boundary).
 
 A harness run compiles the app only when the native code changed. Otherwise it takes the app that an earlier run built, from any worktree, and loads the JavaScript of this one. Name the files to run only those: `scripts/android.sh harness harness/plans`.
 
-The harness runs leave out the `upload` test, which needs a person: add `harness upload` to the command to run it.
+The `upload` test needs a person and is not part of `harness all`: `scripts/ios.sh harness upload` runs it.
 
 ## Release
 

@@ -5,7 +5,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 [ -n "${BD_LOCKED:-}" ] || exec env BD_LOCKED=1 flock -o /tmp/beast-mobile-ios.lock "$ROOT/scripts/ios.sh" "$@"
 
 case "${1:-}" in
-  harness|release|test|archive|upload|js) ;;
+  harness)
+    [[ " ${*:2} " != *"  "* && " ${*:2} " != *" harness "* ]] || { echo "Usage: scripts/ios.sh harness <regex on tests/harness/<name>.harness.tsx>… | harness all" >&2; exit 1; }
+    ;;
+  release|test|archive|upload|js) ;;
   shot) [ -n "${2:-}" ] || { echo "Usage: scripts/ios.sh shot <name>" >&2; exit 1; } ;;
   *)
     echo "Usage: scripts/ios.sh harness|release|test|shot <name>|archive|upload|js" >&2
@@ -124,7 +127,7 @@ case "$1" in
     sync
     simulator
     remote "xcrun simctl privacy $UDID grant microphone com.milanblaz.beastdash"
-    [ $# -gt 1 ] || set -- harness '^(?!.*/upload)'
+    [ "${*:2}" != all ] || set -- harness '^(?!.*/upload)'
     remote "bash -s -- $DIR $UDID" <<'JOB'
 set -euo pipefail
 cd "$HOME/$1"
