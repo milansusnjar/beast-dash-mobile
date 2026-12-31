@@ -8,6 +8,13 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 26123106,
+    date: '31 December 2026',
+    items: [
+      { title: 'Errors reach your dashboard', text: 'When something breaks in the app, it tells your own dashboard, so it can be found and fixed. It goes nowhere else.' },
+    ],
+  },
+  {
     build: 26123105,
     date: '31 December 2026',
     items: [
