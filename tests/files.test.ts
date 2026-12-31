@@ -3,7 +3,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { join } from 'node:path'
 import { createApi, type Api } from '../src/core/api'
 import type { DashState, Ports } from '../src/core/contract'
-import { chunksOf, fileLink, filePath, loadFile, newestFirst, rootsKey } from '../src/core/files'
+import { chunksOf, fileLink, filePath, loadFile, newestFirst, pageOf, rootsKey } from '../src/core/files'
 
 const ports = {
   async http({ url, ...init }) {
@@ -78,6 +78,12 @@ describe('loading a file', () => {
     expect(config.state === 'text' && config.text).toContain('nextConfig')
   })
 
+  test('says which file is a page', async () => {
+    const page = { text: '<p>a</p>', truncated: false, binary: false }
+    for (const name of ['a.html', 'a.HTM']) expect(await loadFile(answering({ name, size: 8 }, page), `/x/${name}`)).toMatchObject({ state: 'text', html: true, markdown: false })
+    expect(await loadFile(answering({ name: 'html.txt', size: 8 }, page), '/x/html.txt')).toMatchObject({ state: 'text', html: false })
+  })
+
   test('does not read a picture, a pdf or a video', async () => {
     const never = { ...answering({ name: 'a.pdf', size: 3 }), read: async () => { throw new Error('read') } }
     expect(await loadFile(never, '/x/a.pdf')).toEqual({ state: 'unsupported', name: 'a.pdf', size: 3 })
@@ -99,6 +105,16 @@ describe('loading a file', () => {
     const halfway = { ...answering({ name: 'a.txt', size: 1 }), read: down.read }
     expect(await loadFile(halfway, '/x/a.txt')).toEqual({ state: 'lost', message: 'No connection to the server' })
   })
+})
+
+test('a page gets its rules before anything of its own, and loads nothing from the network', () => {
+  const own = '<!doctype html><html lang="en"><script>go()</script></html>'
+  const page = pageOf(own)
+  const rules = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(page)!
+  expect(page).toEndWith(own)
+  expect(page.indexOf('<script')).toBeGreaterThan(rules.index)
+  expect(rules[1]).toStartWith("default-src 'none'")
+  expect(rules[1]).not.toMatch(/http|\*|'self'/)
 })
 
 describe('lines of a long file', () => {

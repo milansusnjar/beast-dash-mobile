@@ -1,9 +1,9 @@
 import { useContext, useEffect, useMemo, useState } from 'react'
-import { Accessible, BDChrome, Spinner } from 'app-bdchrome'
+import { Accessible, BDChrome, ShowPage, Spinner } from 'app-bdchrome'
 import { List, ListDataSource, Text, useSafeAreaInsets, View, type ListRenderers } from 'nitro-ui-renderer'
 import type { Api } from '../core/api'
 import type { Block } from '../core/contract'
-import { chunksOf, loadFile, type FileView, type Line } from '../core/files'
+import { chunksOf, loadFile, pageOf, type FileView, type Line } from '../core/files'
 import { blocksOf } from '../core/markdown'
 import { sizeOf } from './Attachments'
 import { RoundButton, useCopied } from './kit'
@@ -141,6 +141,10 @@ export function FileScreen({ path, line, home, api, loadImage, copy: write, onCl
           <Accessible label="Loading" role="image">
             <Spinner color={color.dim} size={20} lineWidth={2} animating />
           </Accessible>
+        </View>
+      ) : view.state === 'text' && view.html && !view.truncated && !line ? (
+        <View style={{ background: '#ffffff' }} layout={{ flex: 1 }}>
+          <ShowPage html={pageOf(view.text)} onGone={() => setView({ state: 'lost', message: 'The page stopped working' })} layout={{ flex: 1 }} />
         </View>
       ) : view.state === 'text' ? (
         <Contents path={path} line={line} view={view} actions={actions} />

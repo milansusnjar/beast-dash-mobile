@@ -8,6 +8,13 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 26123101,
+    date: '31 December 2026',
+    items: [
+      { title: 'HTML files open as pages', text: 'Tap an HTML file in a chat or in Downloads and you see the page, not its code. Buttons in it work and links open in the browser.' },
+    ],
+  },
+  {
     build: 26123014,
     date: '30 December 2026',
     items: [

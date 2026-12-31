@@ -6,7 +6,7 @@ import SHARED_CHAT from './shared-chat.cjs'
 export type FileTarget = { path: string; line?: number }
 
 export type FileView =
-  | { state: 'text'; name: string; size: number; text: string; truncated: boolean; markdown: boolean }
+  | { state: 'text'; name: string; size: number; text: string; truncated: boolean; markdown: boolean; html: boolean }
   | { state: 'media'; name: string; size: number }
   | { state: 'unsupported'; name: string; size: number }
   | { state: 'refused' | 'lost'; message: string }
@@ -17,10 +17,29 @@ type Roots = Pick<DashState, 'host' | 'projects'> | null
 
 const PDF = /\.pdf$/i
 const MARKDOWN = /\.(md|markdown)$/i
+const HTML = /\.html?$/i
 const SEGMENT = /.{1,1000}/gsu
 const CHUNK_LINES = 30
 const CHUNK_CHARS = 4000
 const LEAD_LINES = 3
+
+const PAGE_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; form-action 'none'"
+const PAGE_STYLE = `html{display:flex!important;flex-direction:column!important;height:100%!important;overflow:hidden!important;-webkit-text-size-adjust:100%}
+body{flex:1 1 0!important;height:auto!important;min-height:0!important;box-sizing:border-box!important;overflow:auto!important}`
+const PAGE_SCRIPT = `for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection']) Object.defineProperty(window, name, { value: undefined })
+addEventListener('DOMContentLoaded', () => {
+  const style = getComputedStyle(document.body)
+  for (const name of ['alignItems', 'alignContent', 'justifyContent']) if (style[name] === 'center') document.body.style[name] = 'safe center'
+})
+addEventListener('click', (event) => {
+  const link = event.target.closest?.('a[href^="#"]')
+  if (!link || event.defaultPrevented) return
+  event.preventDefault()
+  const id = decodeURIComponent(link.getAttribute('href').slice(1))
+  if (id) document.getElementById(id)?.scrollIntoView()
+  else document.body.scrollTo(0, 0)
+})`
+const PAGE_HEAD = `<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank"><style>${PAGE_STYLE}</style><script>${PAGE_SCRIPT}</script>\n`
 
 const rootsOf = (state: Roots): string[] => {
   const home = state?.host?.home
@@ -55,8 +74,10 @@ export async function loadFile(api: Pick<Api, 'locate' | 'read'>, path: string):
   if (!read.ok) return { state: read.failure === 'refused' ? 'refused' : 'lost', message: read.error }
   const { text, truncated } = read.data
   if (read.data.binary || text === null) return { state: 'unsupported', name, size }
-  return { state: 'text', name, size, text, truncated, markdown: MARKDOWN.test(name) }
+  return { state: 'text', name, size, text, truncated, markdown: MARKDOWN.test(name), html: HTML.test(name) }
 }
+
+export const pageOf = (text: string): string => PAGE_HEAD + text
 
 export function chunksOf(text: string, line?: number): Line[][] {
   const lines = text.split(/\r\n?|\n/)
