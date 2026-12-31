@@ -46,7 +46,7 @@ const cards = asksOf(
   S, pending,
   [
     { id: '1', kind: 'sudo', session: S, command: 'apt install jq', cwd: '/home/me/shop', at: AT + 5 },
-    { id: '2', kind: 'secret', session: S, name: 'MAIL_PASSWORD', file: '/home/me/shop/.env', note: 'Test mailbox for the order emails', keep: true, at: AT + 5 },
+    { id: '2', kind: 'secret', session: S, name: 'MAIL_PASSWORD', file: '/home/me/shop/.env', note: 'Test mailbox for the order emails', keep: true, all: false, others: [{ project: '/home/me/blog', name: 'blog' }], at: AT + 5 },
   ],
   [{ id: '1', kind: 'login', session: S, text: 'Log in again', at: AT + 6 }],
 )
@@ -97,7 +97,7 @@ describe('Ask', () => {
       await expect(screen.tap(allow, ASK_GAP_MS + 500)).rejects.toThrow()
       await screen.tap(refuse)
       expect(answer).toHaveBeenCalledTimes(1)
-      expect(answer).toHaveBeenCalledWith(rid, 'deny', undefined, '', undefined)
+      expect(answer).toHaveBeenCalledWith(rid, 'deny', undefined, '', undefined, undefined)
     })
   }
 
@@ -112,7 +112,7 @@ describe('Ask', () => {
       await render(<Tree ref={screen.ref}><Ask data={{ ask: cards.find(card => card.rid === rid)!, enabled: true, refusable: true }} asks={asks} actions={actions} /></Tree>)
       for (const text of says) expect(screen.text()).toContain(text)
       await screen.tap(allow)
-      expect(answer).toHaveBeenCalledWith(rid, 'allow', undefined, undefined, undefined)
+      expect(answer).toHaveBeenCalledWith(rid, 'allow', undefined, undefined, undefined, undefined)
     })
   }
 

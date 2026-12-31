@@ -113,7 +113,7 @@ export interface Chat {
   older(): Promise<void>;
   send(text: string, mode: SendMode): Promise<OutboxItem>;
   stop(): Promise<void>;
-  answer(rid: string, decision: Decision, answers?: Answers, message?: string, scope?: 'session'): Promise<AnswerResult>;
+  answer(rid: string, decision: Decision, answers?: Answers, message?: string, scope?: AnswerScope, use?: string): Promise<AnswerResult>;
   dequeue(id: string): Promise<void>;
   sendQueued(id: string): Promise<void>;
 }
@@ -218,12 +218,21 @@ export interface PlanAsk extends AskBase {
   waits: string | null;
 }
 
+export type AnswerScope = 'session' | 'all';
+
+export interface SecretSource {
+  project: string;
+  name: string;
+}
+
 export interface SecretAsk extends AskBase {
   kind: 'secret';
   sudo: boolean;
   note: string | null;
   command: string | null;
   where: string | null;
+  all: boolean | null;
+  others: SecretSource[];
 }
 
 export interface ProblemAsk extends AskBase {
@@ -439,6 +448,8 @@ export interface SecretCard {
   command?: string | null;
   cwd?: string | null;
   keep?: boolean;
+  all?: boolean;
+  others?: SecretSource[];
   at: number;
   expiresAt?: number | null;
 }

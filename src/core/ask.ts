@@ -1,5 +1,6 @@
 import type {
   AnswerResult,
+  AnswerScope,
   Answers,
   Decision,
   Grant,
@@ -34,7 +35,7 @@ export interface AsksOptions {
 export interface Asks {
   set(session: string, asks: PendingAsk[]): void;
   enabled(session: string, rid: string): boolean;
-  answer(session: string, rid: string, decision: Decision, answers?: Answers, message?: string, scope?: 'session'): Promise<AnswerResult>;
+  answer(session: string, rid: string, decision: Decision, answers?: Answers, message?: string, scope?: AnswerScope, use?: string): Promise<AnswerResult>;
   draft(session: string, rid: string): AskDraft;
   setDraft(session: string, rid: string, draft: AskDraft): void;
   subscribe(fn: (session: string) => void): () => void;
@@ -141,6 +142,8 @@ export function asksOf(
         note: card.note || null,
         command: card.command ? commandOf('Bash', { command: card.command }) : null,
         where: whereOf(card),
+        all: card.kind === 'secret' && card.keep && card.others ? !!card.all : null,
+        others: card.others ?? [],
         rid: `s:${card.id}`,
         at: card.at,
         what: card.kind === 'sudo' ? 'Claude needs your sudo password' : `Claude needs ${card.name || 'a secret'}`,
@@ -217,7 +220,7 @@ export function createAsks({ ports, write, link, onUnpaired }: AsksOptions): Ask
       return !!card && card.phase === 'open' && link(session) === 'live';
     },
 
-    async answer(session, rid, decision, answers, message, scope) {
+    async answer(session, rid, decision, answers, message, scope, use) {
       const card = cardOf(session, rid);
       if (!card) return { ok: false, reason: 'gone', error: 'This request is not open any more' };
       if (card.phase !== 'open') return { ok: false, reason: 'already-answered', error: ALREADY };
@@ -228,12 +231,12 @@ export function createAsks({ ports, write, link, onUnpaired }: AsksOptions): Ask
       const shownFor = ports.now() - card.shownAt;
       if (shownFor >= 0 && shownFor < ASK_GAP_MS) return { ok: false, reason: 'refused', error: 'The request has just changed, read it first' };
       const note = (ask.kind === 'secret' ? message : message?.trim()) ?? '';
-      const problem = problemWith(ask, decision, answers, note);
+      const problem = use ? null : problemWith(ask, decision, answers, note);
       if (problem) return { ok: false, reason: 'refused', error: problem };
 
       card.phase = 'answering';
       changed(session);
-      const outcome = ask.kind === 'secret' ? await write(`secret/${rid.slice(2)}/${decision === 'allow' ? 'answer' : 'decline'}`, decision === 'allow' ? { value: note } : {}) : await write('hl-answer', {
+      const outcome = ask.kind === 'secret' ? await write(`secret/${rid.slice(2)}/${decision === 'allow' ? 'answer' : 'decline'}`, decision === 'allow' ? { ...(use ? { use } : { value: note }), ...(scope === 'all' ? { all: true } : {}) } : {}) : await write('hl-answer', {
         session,
         rid,
         decision,

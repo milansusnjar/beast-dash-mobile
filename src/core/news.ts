@@ -8,6 +8,14 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 26123105,
+    date: '31 December 2026',
+    items: [
+      { title: 'A key from another project', text: 'The card for a key offers the one you gave in another project under the same name.' },
+      { title: 'A key for all projects', text: 'Turn on "Use in all my projects" on the card, and no project asks for that key again.' },
+    ],
+  },
+  {
     build: 26123104,
     date: '31 December 2026',
     items: [

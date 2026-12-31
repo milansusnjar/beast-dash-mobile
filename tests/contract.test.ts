@@ -245,11 +245,12 @@ async function tapThrough(ports: Pick<Ports, 'http' | 'after'>, write: Write) {
   const asks = createAsks({ ports: own, write, link: () => 'live' });
   const bash = { kind: 'permission', tool: 'Bash', input: { command: 'ls' }, at: 1 };
   const secret = { session: 'a', at: 1 };
-  asks.set('a', asksOf('a', [{ rid: 'allow', ...bash }, { rid: 'deny', ...bash }, { rid: 'pick', kind: 'question', questions: [{ question: 'b', options: [{ label: 'c' }] }], at: 1 }], [{ id: 'key', kind: 'secret', ...secret }, { id: 'sudo', kind: 'sudo', ...secret }]));
+  asks.set('a', asksOf('a', [{ rid: 'allow', ...bash }, { rid: 'deny', ...bash }, { rid: 'pick', kind: 'question', questions: [{ question: 'b', options: [{ label: 'c' }] }], at: 1 }], [{ id: 'key', kind: 'secret', ...secret }, { id: 'use', kind: 'secret', ...secret }, { id: 'sudo', kind: 'sudo', ...secret }]));
   await done(asks.answer('a', 'allow', 'allow', undefined, undefined, 'session'));
   await done(asks.answer('a', 'deny', 'deny', undefined, 'No'));
   await done(asks.answer('a', 'pick', 'allow', { b: 'c' }));
-  await done(asks.answer('a', 's:key', 'allow', undefined, 'd'));
+  await done(asks.answer('a', 's:key', 'allow', undefined, 'd', 'all'));
+  await done(asks.answer('a', 's:use', 'allow', undefined, undefined, undefined, '/b'));
   await done(asks.answer('a', 's:sudo', 'deny'));
 
   const replies = [{ status: 200, body: '{"ok":true,"path":"/a"}' }, { status: 200, body: '{"ok":true,"path":"/b"}' }, { status: 500, body: '{}' }, { status: 200, body: '{"text":"Hi","hint":"en"}' }, { status: 200, body: '{"text":"Hello"}' }];

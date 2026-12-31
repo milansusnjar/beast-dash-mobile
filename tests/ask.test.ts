@@ -233,7 +233,7 @@ describe('what is sent', () => {
   })
 
   const secrets = [
-    { id: 'abc', kind: 'secret', session: S, name: 'API_KEY', file: '/p/.env', note: 'for the shop', keep: true, at: T0 },
+    { id: 'abc', kind: 'secret', session: S, name: 'API_KEY', file: '/p/.env', note: 'for the shop', keep: true, all: false, others: [{ project: '/blog', name: 'blog' }], at: T0 },
     { id: 'def', kind: 'sudo', session: S, command: 'apt install jq', cwd: '/p', at: T0 + 1 },
   ]
   const asked = () => {
@@ -245,9 +245,21 @@ describe('what is sent', () => {
 
   it('shows what a secret is for and where it goes', () => {
     expect(asksOf(S, [], secrets)).toEqual([
-      { kind: 'secret', rid: 's:abc', at: T0, what: 'Claude needs API_KEY', sudo: false, note: 'for the shop', command: null, where: 'Saved to /p/.env, and kept so you are not asked again' },
-      { kind: 'secret', rid: 's:def', at: T0 + 1, what: 'Claude needs your sudo password', sudo: true, note: null, command: 'apt install jq', where: 'Runs in /p' },
+      { kind: 'secret', rid: 's:abc', at: T0, what: 'Claude needs API_KEY', sudo: false, note: 'for the shop', command: null, where: 'Saved to /p/.env, and kept so you are not asked again', all: false, others: [{ project: '/blog', name: 'blog' }] },
+      { kind: 'secret', rid: 's:def', at: T0 + 1, what: 'Claude needs your sudo password', sudo: true, note: null, command: 'apt install jq', where: 'Runs in /p', all: null, others: [] },
     ])
+  })
+
+  it('takes the value of another project, or keeps one for all projects', async () => {
+    const p = asked()
+    p.answers.push(refused(400, 'API_KEY is no longer kept for blog'), OK)
+    expect(await p.asks.answer(S, 's:abc', 'allow', undefined, undefined, undefined, '/blog')).toMatchObject({ ok: false, reason: 'refused' })
+    expect(await p.asks.answer(S, 's:abc', 'allow', undefined, 'v', 'all')).toEqual({ ok: true })
+    expect(p.writes.map(write => write.body)).toEqual([{ use: '/blog' }, { value: 'v', all: true }])
+  })
+
+  it('offers no choice for all projects when the dashboard does not know it', () => {
+    expect(asksOf(S, [], [{ id: 'old', kind: 'secret', session: S, name: 'API_KEY', keep: true, at: T0 }])[0]).toMatchObject({ all: null, others: [] })
   })
 
   it('sends a secret as it was typed to its own card, and a no without a value', async () => {

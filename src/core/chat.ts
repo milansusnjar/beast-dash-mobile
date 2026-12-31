@@ -2,6 +2,7 @@ import { createApi, type Api, type Reply } from './api';
 import { LINGER, LIVE_SILENCE, RETRIES, follow, type FollowStatus, type Follower, type Verdict } from './client';
 import type {
   AnswerResult,
+  AnswerScope,
   Answers,
   BackgroundWork,
   Chat,
@@ -115,7 +116,8 @@ export interface AskAnswer {
   decision: Decision;
   answers?: Answers;
   message?: string;
-  scope?: 'session';
+  scope?: AnswerScope;
+  use?: string;
 }
 
 export interface ChatAsk {
@@ -613,7 +615,7 @@ export function createChat(name: string, parts: ChatParts): Chat {
     older: loadOlder,
     send: (text, mode) => outbox.send(name, text, mode),
     stop: async () => done(await outbox.stop(name)),
-    answer: (rid, decision, answers, message, scope) => ask.answer({ session: name, rid, decision, answers, message, scope }),
+    answer: (rid, decision, answers, message, scope, use) => ask.answer({ session: name, rid, decision, answers, message, scope, use }),
     dequeue: async id => done(await outbox.removeQueued(name, id)),
     sendQueued: async id => done(await outbox.sendQueued(name, id)),
   };

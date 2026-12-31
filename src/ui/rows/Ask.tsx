@@ -3,7 +3,7 @@ import { Accessible, BDChrome } from 'app-bdchrome'
 import { RichText } from 'app-bdtext'
 import { ScrollView, ScrollViewContent, Text, View, type TextInputRef } from 'nitro-ui-renderer'
 import { answersInstantly, answersOf, answersReady, ASK_GAP_MS, piecesOf, shownText, togglePick, type AskDraft, type Pick } from '../../core/ask'
-import type { AnswerResult, Answers, AskRow, Decision, PendingAsk, PermissionAsk, PlanAsk, Question, QuestionAsk, SecretAsk } from '../../core/contract'
+import type { AnswerResult, Answers, AnswerScope, AskRow, Decision, PendingAsk, PermissionAsk, PlanAsk, Question, QuestionAsk, SecretAsk } from '../../core/contract'
 import { blocksOf } from '../../core/markdown'
 import { ageText } from '../Chats'
 import type { IconName } from '../icons'
@@ -16,11 +16,11 @@ import { color, radius, space, type, weight } from './tokens'
 export type AskActions = {
   draft(rid: string): AskDraft
   setDraft(rid: string, draft: AskDraft): void
-  answer(rid: string, decision: Decision, answers?: Answers, message?: string, scope?: 'session'): Promise<AnswerResult>
+  answer(rid: string, decision: Decision, answers?: Answers, message?: string, scope?: AnswerScope, use?: string): Promise<AnswerResult>
   openInBrowser(): void
 }
 
-type Reply = (decision: Decision, answers?: Answers, message?: string, scope?: 'session') => void
+type Reply = (decision: Decision, answers?: Answers, message?: string, scope?: AnswerScope, use?: string) => void
 type Phase = 'open' | Decision | 'session' | 'answered' | 'closed'
 type CardProps = { draft: AskDraft; change: (draft: AskDraft) => void; reply: Reply; off: boolean; refuseOff: boolean; phase: Phase }
 
@@ -145,6 +145,12 @@ function Secret({ ask, reply, off, phase }: CardProps & { ask: SecretAsk }) {
   const input = useRef<TextInputRef>(null)
   const [value, setValue] = useState('')
   const [shown, setShown] = useState(false)
+  const [all, setAll] = useState(ask.all ?? false)
+  const [used, setUsed] = useState<string>()
+  const save = (use?: string) => {
+    setUsed(use)
+    reply('allow', undefined, use ? undefined : value, all ? 'all' : undefined, use)
+  }
   const command = useMemo(() => (ask.command ? <Command text={ask.command} /> : null), [ask.command])
   useEffect(() => {
     if (phase !== 'answered' && phase !== 'closed') return
@@ -157,15 +163,19 @@ function Secret({ ask, reply, off, phase }: CardProps & { ask: SecretAsk }) {
       {command}
       {ask.note ? <Text {...type.callout} color={color.text}>{ask.note}</Text> : null}
       {ask.where ? <Text {...type.sub} color={color.dim}>{ask.where}</Text> : null}
+      {ask.others.map(({ project, name }) => (
+        <PillButton key={project} title={`Use the one from ${name}`} kind="secondary" busy={phase === 'allow' && used === project && SENDING} disabled={off} onPress={() => save(project)} />
+      ))}
       <View layout={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
         <View layout={{ flex: 1 }}>
           <Field ref={input} masked={!shown} placeholder={ask.sudo ? 'sudo password' : 'Value'} disabled={phase !== 'open'} onTextChanged={setValue} />
         </View>
         <PillButton title={shown ? 'Hide' : 'Show'} kind="ghost" size={44} onPress={() => setShown(!shown)} />
       </View>
+      {ask.all === null ? null : <Option label="Use in all my projects" chosen={all} off={off} onPick={() => setAll(!all)} />}
       <Buttons phase={phase}>
         <View layout={{ flex: 1 }}>
-          <PillButton title={ask.sudo ? 'Send' : 'Save'} kind="primary" busy={phase === 'allow' && SENDING} disabled={off || !value} onPress={() => reply('allow', undefined, value)} />
+          <PillButton title={ask.sudo ? 'Send' : 'Save'} kind="primary" busy={phase === 'allow' && !used && SENDING} disabled={off || !value} onPress={() => save()} />
         </View>
         <View layout={{ flex: 1 }}>
           <PillButton title="Decline" kind="secondary" busy={phase === 'deny' && SENDING} disabled={off} onPress={() => reply('deny')} />
@@ -318,12 +328,12 @@ function Card({ data: { ask, enabled, refusable }, asks, actions }: { data: AskR
     setDraft(next)
     asks.setDraft(ask.rid, next)
   }
-  const reply: Reply = async (decision, answers, message, scope) => {
+  const reply: Reply = async (decision, answers, message, scope, use) => {
     if (locked.current) return
     locked.current = true
-    setPhase(scope ?? decision)
+    setPhase(scope === 'session' ? scope : decision)
     setError('')
-    const result = await asks.answer(ask.rid, decision, answers, message, scope)
+    const result = await asks.answer(ask.rid, decision, answers, message, scope, use)
     if (result.ok) {
       BDChrome.haptic('success')
       setPhase('answered')

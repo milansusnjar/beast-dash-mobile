@@ -233,7 +233,7 @@ export function createStore({ ports: base, media, icons: renderer }: Device) {
             asks.set(name, list)
             return list
           },
-          answer: (one) => asks.answer(one.session, one.rid, one.decision, one.answers, one.message, one.scope),
+          answer: (one) => asks.answer(one.session, one.rid, one.decision, one.answers, one.message, one.scope, one.use),
         },
         cache: {
           read: (session) => cache.chat<TranscriptPage>(on.url, session),
