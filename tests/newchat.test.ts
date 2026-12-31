@@ -47,16 +47,13 @@ const dash = (settings: object = {}, accounts = ['personal', 'company']) =>
 
 const rig = (answer: (req: HttpRequest) => Promise<HttpResponse>, link: Link = 'live') => {
   const requests: HttpRequest[] = [];
-  const kept: [string, string][] = [];
-  const store = memory();
   let unpaired = 0;
   const api = createApi({ http: req => (requests.push(req), answer(req)), after: () => () => {} }, server);
-  const make = () =>
-    createNewChat({ kv: store.kv, api, link: () => link, keep: (name, text) => kept.push([name, text]), onUnpaired: () => unpaired++ });
-  return { requests, kept, store, make, chats: make(), unpaired: () => unpaired };
+  const chats = createNewChat({ kv: memory().kv, api, link: () => link, onUnpaired: () => unpaired++ });
+  return { requests, chats, unpaired: () => unpaired };
 };
 
-const created = (extra: object = {}) => async () => response(200, { ok: true, name: 'claude-atlas', sent: true, ...extra });
+const created = () => async () => response(200, { ok: true, name: 'claude-atlas', empty: true });
 
 describe('project order and search', () => {
   const all = [project('a'), project('b'), project('c'), project('gone', { hidden: true })];
@@ -123,7 +120,7 @@ describe('New chat here', () => {
 
   test('asks for an empty chat in the same folder with the same login, model and effort', async () => {
     const { requests, made } = here(created());
-    expect(await made).toEqual({ ok: true, name: 'claude-atlas', unsent: false });
+    expect(await made).toEqual({ ok: true, name: 'claude-atlas' });
     expect(requests.map(request => request.url)).toEqual(['https://dash.example/api/chat-new']);
     expect(JSON.parse(requests[0]?.body as string)).toEqual({ empty: true, cwd: '/home/u/dev/atlas-fix', account: 'company', model: 'opus', effort: 'low' });
   });
@@ -138,21 +135,18 @@ describe('New chat here', () => {
 });
 
 describe('the request', () => {
-  test('a first message goes with the project, the login and the token', async () => {
+  test('asks for an empty chat with the project, the login and the token', async () => {
     const r = rig(created());
-    r.chats.setDraft('hello');
-    expect(await r.chats.create(project('atlas'), 'company')).toEqual({ ok: true, name: 'claude-atlas', unsent: false });
+    expect(await r.chats.create(project('atlas'), 'company')).toEqual({ ok: true, name: 'claude-atlas' });
     const [request] = r.requests;
     expect(request?.url).toBe('https://dash.example/api/chat-new');
     expect(request?.headers?.authorization).toBe('Bearer secret');
-    expect(JSON.parse(request?.body as string)).toEqual({ target: { kind: 'project', id: 'atlas' }, account: 'company', text: 'hello' });
-    expect(r.chats.draft()).toBe('');
+    expect(JSON.parse(request?.body as string)).toEqual({ target: { kind: 'project', id: 'atlas' }, account: 'company', empty: true });
     expect(r.chats.recent()).toEqual(['atlas']);
   });
 
-  test('no message opens an empty chat, no project means the dev folder', async () => {
+  test('no project means the dev folder', async () => {
     const r = rig(created());
-    r.chats.setDraft('   ');
     await r.chats.create(null, 'personal');
     expect(JSON.parse(r.requests[0]?.body as string)).toEqual({ target: { kind: 'root' }, account: 'personal', empty: true });
     expect(r.chats.recent()).toEqual([]);
@@ -169,27 +163,13 @@ describe('the request', () => {
 
   test('nothing is sent while the link is not live', async () => {
     const r = rig(created(), 'stale');
-    r.chats.setDraft('hello');
     expect(await r.chats.create(null, 'personal')).toMatchObject({ ok: false, reason: 'not-live' });
     expect(r.requests).toHaveLength(0);
-    expect(r.chats.draft()).toBe('hello');
-    expect(r.chats.unconfirmed()).toBe(false);
   });
-});
-
-describe('a failed create keeps the first message', () => {
-  const fail = async (answer: () => Promise<HttpResponse>) => {
-    const r = rig(answer);
-    r.chats.setDraft('keep me');
-    const result = await r.chats.create(project('atlas'), 'personal');
-    return { r, result };
-  };
 
   test('refused', async () => {
-    const { r, result } = await fail(async () => response(400, { ok: false, error: 'unknown target' }));
-    expect(result).toEqual({ ok: false, reason: 'refused', error: 'unknown target' });
-    expect(r.make().draft()).toBe('keep me');
-    expect(r.chats.unconfirmed()).toBe(false);
+    const r = rig(async () => response(400, { ok: false, error: 'unknown target' }));
+    expect(await r.chats.create(project('atlas'), 'personal')).toEqual({ ok: false, reason: 'refused', error: 'unknown target' });
     expect(r.chats.recent()).toEqual([]);
   });
 
@@ -200,43 +180,16 @@ describe('a failed create keeps the first message', () => {
       async () => response(504, {}),
       async () => response(200, { ok: true }),
     ]) {
-      const { r, result } = await fail(answer);
-      expect(result).toMatchObject({ ok: false, reason: 'unconfirmed' });
+      const r = rig(answer);
+      expect(await r.chats.create(project('atlas'), 'personal')).toMatchObject({ ok: false, reason: 'unconfirmed' });
       expect(r.requests).toHaveLength(1);
-      expect(r.make().draft()).toBe('keep me');
-      expect(r.make().unconfirmed()).toBe(true);
     }
   });
 
-  test('editing the text keeps it as not confirmed, emptying it does not', async () => {
-    const { r } = await fail(async () => Promise.reject(new Error('reset')));
-    r.chats.setDraft('keep me too');
-    expect(r.make().unconfirmed()).toBe(true);
-    r.chats.setDraft('');
-    expect(r.make().unconfirmed()).toBe(false);
-  });
-
-  test('a kill in the middle of the request leaves it as not confirmed', () => {
-    const r = rig(() => new Promise<HttpResponse>(() => {}));
-    r.chats.setDraft('keep me');
-    void r.chats.create(null, 'personal');
-    expect(r.make().draft()).toBe('keep me');
-    expect(r.make().unconfirmed()).toBe(true);
-  });
-
   test('unpaired', async () => {
-    const { r, result } = await fail(async () => response(401, { error: 'This device is not paired', pair: true }));
-    expect(result).toMatchObject({ reason: 'unpaired' });
+    const r = rig(async () => response(401, { error: 'This device is not paired', pair: true }));
+    expect(await r.chats.create(project('atlas'), 'personal')).toMatchObject({ reason: 'unpaired' });
     expect(r.unpaired()).toBe(1);
-    expect(r.chats.draft()).toBe('keep me');
-  });
-
-  test('a chat that opened without the message gets it as its draft', async () => {
-    const r = rig(created({ sent: false, error: 'chat runner is not reachable' }));
-    r.chats.setDraft('keep me');
-    expect(await r.chats.create(null, 'personal')).toEqual({ ok: true, name: 'claude-atlas', unsent: true });
-    expect(r.kept).toEqual([['claude-atlas', 'keep me']]);
-    expect(r.chats.draft()).toBe('');
   });
 });
 
@@ -282,7 +235,7 @@ describe('disconnect', () => {
     });
     outbox.setDraft('claude-atlas', 'a draft');
     outbox.setDraft('claude-closed-long-ago', 'another draft');
-    createNewChat({ kv, api: createApi({ http: async () => response(200, {}), after: () => () => {} }, server), link: () => 'live', keep: () => {}, onUnpaired: () => {} }).setDraft('first message');
+    createNewChat({ kv, api: createApi({ http: async () => response(200, {}), after: () => () => {} }, server), link: () => 'live', onUnpaired: () => {} }).chooseLogin('company');
     const steps: string[] = [];
     let secret: Server | null = { ...server, deviceId: 'd', name: 'n' };
     const timers: (() => void)[] = [];

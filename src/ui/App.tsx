@@ -141,7 +141,6 @@ export function createStore({ ports: base, media, icons: renderer }: Device) {
     kv,
     api: { chatNew: (body) => createApi(scoped, server ?? { url: '', token: '' }).chatNew(body) },
     link: connection.link,
-    keep: outbox.setDraft,
     onUnpaired: connection.retry,
   })
   const apiNow = () => createApi(scoped, server ?? { url: '', token: '' })

@@ -5,7 +5,6 @@ import type {
   DashState,
   KeyValue,
   Link,
-  NewChatReply,
   Ports,
   Project,
   Server,
@@ -14,17 +13,15 @@ import type {
 } from './contract';
 import type { Write, WriteResult } from './outbox';
 
-export const MAX_MESSAGE = 100000;
 export const MAX_LABEL = 60;
 export const PUSH_OFF_MS = 5000;
 
 const INDEX_KEY = 'kv.keys';
-const DRAFT_KEY = 'newchat';
 const RECENT_KEY = 'newchat.recent';
 const LOGIN_KEY = 'newchat.login';
 const RECENT_MAX = 12;
 
-const NOT_CONFIRMED = 'Not confirmed. The chat may have started, so check the list before you send again.';
+const NOT_CONFIRMED = 'Not confirmed. The chat may have started, so check the list before you try again.';
 const NOT_LIVE = 'No connection to the server';
 
 export interface TrackedKv extends KeyValue {
@@ -38,21 +35,17 @@ export interface LoginChoice {
 }
 
 export type Created =
-  | { ok: true; name: string; unsent: boolean }
+  | { ok: true; name: string }
   | { ok: false; reason: 'not-live' | 'unpaired' | 'unconfirmed' | 'refused'; error: string };
 
 export interface NewChatDeps {
   kv: KeyValue;
   api: Pick<Api, 'chatNew'>;
   link(): Link;
-  keep(session: string, text: string): void;
   onUnpaired(): void;
 }
 
 export interface NewChat {
-  draft(): string;
-  setDraft(text: string): void;
-  unconfirmed(): boolean;
   recent(): string[];
   chosenLogin(): string | null;
   chooseLogin(account: string): void;
@@ -149,53 +142,28 @@ export function loginFor(state: DashState, cwd: string, chosen: string | null): 
   return { account, allowed, locked: !!folder && allowed.length === 1 };
 }
 
-export function createNewChat({ kv, api, link, keep, onUnpaired }: NewChatDeps): NewChat {
+export function createNewChat({ kv, api, link, onUnpaired }: NewChatDeps): NewChat {
   let flight: Promise<Created> | null = null;
-
-  const saved = (): { text: string; unconfirmed: boolean } => {
-    const value = readJson(kv, DRAFT_KEY) as { text?: unknown; unconfirmed?: unknown } | null;
-    return { text: typeof value?.text === 'string' ? value.text : '', unconfirmed: value?.unconfirmed === true };
-  };
-  const store = (text: string, unconfirmed: boolean) => {
-    if (text || unconfirmed) kv.set(DRAFT_KEY, JSON.stringify({ text, unconfirmed }));
-    else kv.remove(DRAFT_KEY);
-  };
 
   const run = async (project: Project | null, account: string): Promise<Created> => {
     if (link() !== 'live') return { ok: false, reason: 'not-live', error: NOT_LIVE };
-    const { text } = saved();
-    if (text.length > MAX_MESSAGE) return { ok: false, reason: 'refused', error: 'The message is too long' };
     const target: ChatTarget = project ? { kind: 'project', id: project.id } : { kind: 'root' };
-    const message = text.trim() ? { text } : { empty: true };
-    store(text, true);
-    const reply = await api.chatNew({ target, account, ...message });
-    const data: NewChatReply | null = reply.ok && reply.data.name ? reply.data : null;
-    if (data) {
+    const reply = await api.chatNew({ target, account, empty: true });
+    if (reply.ok && reply.data.name) {
       if (project) {
         const ids = [project.id, ...stringsAt(kv, RECENT_KEY).filter(id => id !== project.id)];
         kv.set(RECENT_KEY, JSON.stringify(ids.slice(0, RECENT_MAX)));
       }
-      const unsent = !!text.trim() && data.sent === false;
-      if (unsent) keep(data.name, text);
-      const now = saved().text;
-      store(now === text ? '' : now, false);
-      return { ok: true, name: data.name, unsent };
+      return { ok: true, name: reply.data.name };
     }
     if (reply.ok || reply.failure === 'lost' || (reply.status ?? 0) >= 500)
       return { ok: false, reason: 'unconfirmed', error: NOT_CONFIRMED };
-    store(saved().text, false);
     if (reply.failure !== 'unpaired') return { ok: false, reason: 'refused', error: reply.error };
     onUnpaired();
     return { ok: false, reason: 'unpaired', error: reply.error };
   };
 
   return {
-    draft: () => saved().text,
-    setDraft(text) {
-      const before = saved();
-      if (text !== before.text) store(text, before.unconfirmed && text !== '');
-    },
-    unconfirmed: () => saved().unconfirmed && !flight,
     recent: () => stringsAt(kv, RECENT_KEY),
     chosenLogin: () => kv.get(LOGIN_KEY),
     chooseLogin: account => kv.set(LOGIN_KEY, account),
@@ -230,7 +198,7 @@ export async function newChatHere(api: Pick<Api, 'chatNew'>, link: Link, session
     model,
     effort: effort ?? undefined,
   });
-  if (reply.ok && reply.data.name) return { ok: true, name: reply.data.name, unsent: false };
+  if (reply.ok && reply.data.name) return { ok: true, name: reply.data.name };
   if (reply.ok || reply.failure === 'lost' || (reply.status ?? 0) >= 500) return { ok: false, reason: 'unconfirmed', error: NOT_CONFIRMED };
   return { ok: false, reason: reply.failure === 'unpaired' ? 'unpaired' : 'refused', error: reply.error };
 }

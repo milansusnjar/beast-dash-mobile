@@ -8,6 +8,13 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 26123102,
+    date: '31 December 2026',
+    items: [
+      { title: 'New chat opens empty', text: 'Pick the account, now at the top, and a project. The chat opens right away and you write your first message there.' },
+    ],
+  },
+  {
     build: 26123101,
     date: '31 December 2026',
     items: [

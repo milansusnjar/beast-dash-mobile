@@ -1,9 +1,9 @@
 import { memo, useState, useSyncExternalStore } from 'react'
 import { Accessible, BDChrome, Spinner } from 'app-bdchrome'
 import { useNavigation } from 'nitro-ui-navigation'
-import { ScrollView, ScrollViewContent, Text, TextInput, useKeyboardInset, useSafeAreaInsets, View } from 'nitro-ui-renderer'
+import { ScrollView, ScrollViewContent, Text, useKeyboardInset, useSafeAreaInsets, View } from 'nitro-ui-renderer'
 import type { Connection, Project } from '../core/contract'
-import { findProjects, loginFor, loginName, projectName, projectsInOrder, type NewChat as Creator } from '../core/newchat'
+import { findProjects, loginFor, loginName, projectName, projectsInOrder, type Created, type NewChat as Creator } from '../core/newchat'
 import { Avatar, BottomFade, Field, Group, GroupRow, IconButton, LiveCapsule, PillButton, SectionLabel, TITLE_INSET, TopItems } from './kit'
 import { Press } from './rows/parts'
 import { color, radius, space, TOUCH, type } from './theme'
@@ -47,7 +47,7 @@ export function NewChat({ connection, creator, onOpen }: {
   const [picked, setPicked] = useState<string | null | undefined>()
   const [login, setLogin] = useState(() => creator.chosenLogin())
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [failure, setFailure] = useState<Extract<Created, { ok: false }> | null>(null)
 
   const devRoot = state?.host.devRoot ?? ''
   const projects = projectsInOrder(state?.projects ?? [], state?.runtime.sessions ?? [], creator.recent())
@@ -56,17 +56,15 @@ export function NewChat({ connection, creator, onOpen }: {
   const found = findProjects(projects, query, devRoot)
   const searching = query.trim() !== ''
   const live = link === 'live'
-  const unconfirmed = creator.unconfirmed()
-  const failure = error ?? (unconfirmed ? 'Not confirmed. Check the list before you send again.' : null)
 
   const start = () => {
     if (!choice || busy) return
     setBusy(true)
-    setError(null)
+    setFailure(null)
     creator.create(project, choice.account).then((created) => {
       setBusy(false)
       if (created.ok) onOpen(created.name)
-      else setError(created.error)
+      else setFailure(created)
     })
   }
 
@@ -76,18 +74,38 @@ export function NewChat({ connection, creator, onOpen }: {
         <ScrollView layout={{ flex: 1 }} contentInsetAdjustmentBehavior="never">
           <ScrollViewContent layout={{ paddingTop: safe.top + TITLE_INSET, paddingLeft: safe.left + space.md, paddingRight: safe.right + space.md, paddingBottom: 150 }}>
             <Accessible label="New chat" role="header">
-              <Text {...type.display} color={color.text} layout={{ paddingHorizontal: space.xs, paddingBottom: space.lg }}>New chat</Text>
+              <Text {...type.display} color={color.text} layout={{ paddingHorizontal: space.xs }}>New chat</Text>
             </Accessible>
-            <View style={{ background: color.surface, borderColor: color.line2, cornerRadius: radius.card }} layout={{ minHeight: 92, borderWidth: 1, paddingHorizontal: space.md }}>
-              <TextInput
-                multiline
-                placeholder="First message (optional)"
-                defaultValue={creator.draft()}
-                onTextChanged={(change) => creator.setDraft(change.text)}
-                style={{ background: 'transparent' }}
-                layout={{ height: 90, paddingVertical: space.md }}
-              />
-            </View>
+            {state && choice && (state.host.accounts?.length ?? 0) > 1 && (
+              <>
+                <SectionLabel title="Account" inset={space.sm} />
+                <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                  {choice.allowed.map((account) => {
+                    const chosen = account === choice.account
+                    return (
+                      <Accessible key={account} label={loginName(state, account)} role="button" selected={chosen} ripple={color.ripple} style={{ cornerRadius: radius.pill }}>
+                        <Press
+                          onTap={() => {
+                            BDChrome.haptic('light')
+                            creator.chooseLogin(account)
+                            setLogin(account)
+                          }}
+                          layout={{ minHeight: TOUCH, justifyContent: 'center' }}
+                        >
+                          <View
+                            style={{ background: chosen ? color.accentSoft : undefined, borderColor: chosen ? color.accentEdge : color.line2, cornerRadius: radius.pill }}
+                            layout={{ minHeight: 40, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg }}
+                          >
+                            <View style={{ background: accountTints[account] ?? color.purple, cornerRadius: radius.pill }} layout={{ width: 8, height: 8 }} />
+                            <Text {...type.capsule} color={chosen ? color.text : color.muted} numberOfLines={1} iosRenderer="core-text">{loginName(state, account)}</Text>
+                          </View>
+                        </Press>
+                      </Accessible>
+                    )
+                  })}
+                </View>
+              </>
+            )}
             <SectionLabel title="Project" inset={space.sm} />
             {state ? (
               <View layout={{ gap: 10 }}>
@@ -120,36 +138,6 @@ export function NewChat({ connection, creator, onOpen }: {
                 <Text {...type.callout} color={color.dim} layout={{ flexShrink: 1 }}>Waiting for the server…</Text>
               </View>
             )}
-            {state && choice && (state.host.accounts?.length ?? 0) > 1 && (
-              <>
-                <SectionLabel title="Account" inset={space.sm} />
-                <View layout={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                  {choice.allowed.map((account) => {
-                    const chosen = account === choice.account
-                    return (
-                      <Accessible key={account} label={loginName(state, account)} role="button" selected={chosen} ripple={color.ripple} style={{ cornerRadius: radius.pill }}>
-                        <Press
-                          onTap={() => {
-                            BDChrome.haptic('light')
-                            creator.chooseLogin(account)
-                            setLogin(account)
-                          }}
-                          layout={{ minHeight: TOUCH, justifyContent: 'center' }}
-                        >
-                          <View
-                            style={{ background: chosen ? color.accentSoft : undefined, borderColor: chosen ? color.accentEdge : color.line2, cornerRadius: radius.pill }}
-                            layout={{ minHeight: 40, borderWidth: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg }}
-                          >
-                            <View style={{ background: accountTints[account] ?? color.purple, cornerRadius: radius.pill }} layout={{ width: 8, height: 8 }} />
-                            <Text {...type.capsule} color={chosen ? color.text : color.muted} numberOfLines={1} iosRenderer="core-text">{loginName(state, account)}</Text>
-                          </View>
-                        </Press>
-                      </Accessible>
-                    )
-                  })}
-                </View>
-              </>
-            )}
           </ScrollViewContent>
         </ScrollView>
         <TopItems>
@@ -159,11 +147,11 @@ export function NewChat({ connection, creator, onOpen }: {
         </TopItems>
         <BottomFade />
         <View layout={{ position: 'absolute', left: safe.left + space.md, right: safe.right + space.md, bottom: space.sm, gap: space.sm }}>
-          {failure !== null && (
-            <Text {...type.sub} color={unconfirmed ? color.amber : color.red} layout={{ paddingHorizontal: space.xs }}>{failure}</Text>
+          {failure && (
+            <Text {...type.sub} color={failure.reason === 'unconfirmed' ? color.amber : color.red} layout={{ paddingHorizontal: space.xs }}>{failure.error}</Text>
           )}
           <PillButton
-            title={unconfirmed || error !== null ? 'Send again' : project ? `Start in ${projectName(project, projects, devRoot)}` : 'Start without a project'}
+            title={failure ? 'Try again' : project ? `Start in ${projectName(project, projects, devRoot)}` : 'Start without a project'}
             kind="primary"
             size={56}
             busy={busy && 'Opening…'}
