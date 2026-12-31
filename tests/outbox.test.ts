@@ -636,6 +636,10 @@ describe('the write', () => {
     ['a runner that did not answer', 400, '{"ok":false,"error":"runner did not answer"}', 'unconfirmed'],
     ['a runner that went away', 400, '{"ok":false,"error":"runner went away"}', 'unconfirmed'],
     ['502 from a proxy', 502, '<html>', 'unconfirmed'],
+    ['502 of a proxy that answers in JSON', 502, '{"ok":false,"error":"bad gateway"}', 'unconfirmed'],
+    ['504 of a proxy that answers in JSON', 504, '{"ok":false,"error":"timeout"}', 'unconfirmed'],
+    ['503 that says it was not taken', 503, '{"ok":false,"error":"not ready"}', 'refused'],
+    ['408', 408, '{"error":"timeout"}', 'unconfirmed'],
     ['200 that is not JSON', 200, '<html>', 'unconfirmed'],
   ]
   for (const [name, status, body, kind] of cases) {
