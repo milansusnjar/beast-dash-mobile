@@ -109,6 +109,11 @@ declare namespace SHARED_CHAT {
     account: string;
     waiting: string[];
   }
+
+  interface Reask {
+    id: 'shorter' | 'simpler';
+    label: string;
+  }
 }
 
 declare const SHARED_CHAT: {
@@ -155,6 +160,8 @@ declare const SHARED_CHAT: {
   signInUrl(url: string | null | undefined, codex: boolean): string;
   codeProblem(code: string, url: string | null | undefined): string;
   signInCard(auth: Record<string, SHARED_CHAT.Auth> | null | undefined, name: string, chat: SHARED_CHAT.AuthChat | null | undefined): SHARED_CHAT.SignInCard | null;
+  REASKS: SHARED_CHAT.Reask[];
+  reask(id: SHARED_CHAT.Reask['id'], reply: string, last: boolean): string;
 };
 
 export = SHARED_CHAT;

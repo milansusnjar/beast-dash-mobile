@@ -46,6 +46,8 @@ mock.module('nitro-ui-renderer', () => ({
 
 const { blocksOf } = await import('../src/core/markdown')
 const { ChatScreen } = await import('../src/ui/ChatScreen')
+const { ChatMenu } = await import('../src/ui/ChatMenu')
+const { default: SHARED_CHAT } = await import('../src/core/shared-chat.cjs')
 const { Composer } = await import('../src/ui/Composer')
 const { TitleCapsule } = await import('../src/ui/kit')
 const { BlockView } = await import('../src/ui/rows/Blocks')
@@ -761,6 +763,36 @@ describe('a login that expired', () => {
   test('says nothing without the logins of the server, or for a chat of an API provider', () => {
     expect(phone({ claude: {} }).names()).not.toContain('Sign in')
     expect(phone({ auth: expired, claude: { apiProvider: 'x' } }).names()).not.toContain('Sign in')
+  })
+})
+
+describe('asking for the last answer again', () => {
+  const turns = [{ id: 'a1', role: 'assistant', ts: 1000, answered: true, steps: [{ k: 'text', text: 'The total is right now.', end: true }] }]
+  const menu = (link = 'live') => {
+    const onReask = mock((_: string) => {})
+    const onClose = mock(() => {})
+    const props = {
+      server: { url: 'https://beast.invalid', token: '' }, session: { name: S, claude: { mode: 'chat', state: 'idle' } }, turns, link, write: {}, copy: () => {}, report: async () => {}, demo: true,
+      api: () => ({}), ports: {}, working: false, outbox: [], queued: [], onClose, onKilled: () => {}, onHere: () => {}, onReask,
+    } as unknown as ComponentProps<typeof ChatMenu>
+    return { ...mount(<ChatMenu {...props} />), onReask, onClose }
+  }
+
+  test('sends once, however often it is tapped, and closes the menu', () => {
+    const view = menu()
+    view.tap('Shorter answer')
+    view.tap('Shorter answer')
+    view.tap('Simpler answer')
+    expect(view.onReask.mock.calls).toEqual([[SHARED_CHAT.reask('shorter', 'The total is right now.', true)]])
+    expect(view.onClose).toHaveBeenCalledTimes(1)
+  })
+
+  test('says that there is no connection and sends nothing', () => {
+    const view = menu('offline')
+    view.tap('Simpler answer')
+    expect(view.says('No connection to the server')).toBe(true)
+    expect(view.onReask).not.toHaveBeenCalled()
+    expect(view.onClose).not.toHaveBeenCalled()
   })
 })
 

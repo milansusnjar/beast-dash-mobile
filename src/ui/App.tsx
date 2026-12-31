@@ -396,6 +396,7 @@ function MenuRoute({ store, server, device, onLeaveDemo, name }: Screen & { name
           const under = routes.slice(0, at).map(({ key, name: screen, params }) => ({ key, name: screen, params }))
           navigation.reset({ index: under.length, routes: [...under, { name: 'Chat', params: { name: next } }] })
         }}
+        onReask={(text) => void store.outbox.send(name, text, 'now')}
         onFind={() => {
           store.finds.open(name)
           navigation.goBack()

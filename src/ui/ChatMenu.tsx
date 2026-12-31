@@ -9,6 +9,7 @@ import { codexChoices, currentChoice, modelName, MODELS, switchModel, type Model
 import { dashboardUrl, killChat, lastAnswer, newChatHere, renameChat, type Created } from '../core/newchat'
 import type { Write, WriteResult } from '../core/outbox'
 import type { Report } from '../core/report'
+import SHARED_CHAT from '../core/shared-chat.cjs'
 import { chatName } from './Chats'
 import { Avatar, Field, Group, GroupRow, LinkState, PillButton, useCopied } from './kit'
 import { unfinished } from './next'
@@ -16,7 +17,9 @@ import { ReportAnswer } from './ReportAnswer'
 import { openLink } from './rows/actions'
 import { color, space, type } from './theme'
 
-export function ChatMenu({ server, session, projects = [], turns, link, savedAt = null, write, copy, report, demo, codex = false, api, ports, working, outbox, queued, onClose, onKilled, onHere, onFind, plan, onPlan, onMakePlan }: {
+const { REASKS } = SHARED_CHAT
+
+export function ChatMenu({ server, session, projects = [], turns, link, savedAt = null, write, copy, report, demo, codex = false, api, ports, working, outbox, queued, onClose, onKilled, onHere, onReask, onFind, plan, onPlan, onMakePlan }: {
   server: Server
   session: Session
   projects?: Project[]
@@ -36,6 +39,7 @@ export function ChatMenu({ server, session, projects = [], turns, link, savedAt 
   onClose: () => void
   onKilled: () => void
   onHere: (name: string) => void
+  onReask: (text: string) => void
   onFind?: () => void
   plan?: PlanSummary
   onPlan?: () => void
@@ -43,6 +47,7 @@ export function ChatMenu({ server, session, projects = [], turns, link, savedAt 
 }) {
   const current = session.claude?.label ?? ''
   const label = useRef(current)
+  const asked = useRef(false)
   const [renaming, setRenaming] = useState(false)
   const [reporting, setReporting] = useState<string | null>(null)
   const [picking, setPicking] = useState<'model' | 'effort' | null>(null)
@@ -105,6 +110,14 @@ export function ChatMenu({ server, session, projects = [], turns, link, savedAt 
   const ctx = session.claude?.ctx
   const change = (to: { model: string } | { effort: string }) => run(() => switchModel(write, link, session.name, to), () => setPicking(null))
   const pick = (what: 'model' | 'effort') => (mode === 'chat' ? () => setPicking(what) : undefined)
+  const reask = (id: 'shorter' | 'simpler') => {
+    if (answer === null || asked.current) return
+    if (link !== 'live') return setError('No connection to the server')
+    asked.current = true
+    BDChrome.haptic('light')
+    onReask(SHARED_CHAT.reask(id, answer, !working))
+    onClose()
+  }
 
   const cancel = () => {
     label.current = current
@@ -244,11 +257,13 @@ export function ChatMenu({ server, session, projects = [], turns, link, savedAt 
                   {error !== null && <Text {...type.sub} color={color.red} layout={{ paddingHorizontal: space.sm }}>{error}</Text>}
                 </View>
               )}
+              {mode !== 'chat' && error !== null && <Text {...type.sub} color={color.red} layout={{ paddingHorizontal: space.sm }}>{error}</Text>}
               <Group>
                 {onFind && <GroupRow label="Find in chat" icon="search" onPress={onFind} />}
                 {plan && <GroupRow label="Plan" icon="plan" value={`${plan.done}/${plan.total}`} chevron onPress={onPlan} />}
                 {!plan && onMakePlan && <GroupRow label="Make a plan" icon="plan" chevron onPress={() => setPlanning(true)} />}
                 <GroupRow label="Rename" icon="pencil" chevron onPress={() => setRenaming(true)} />
+                {REASKS.map((one) => <GroupRow key={one.id} label={`${one.label} answer`} icon="refresh" disabled={answer === null} onPress={() => reask(one.id)} />)}
                 <GroupRow
                   label="Copy last answer"
                   icon="copy"
