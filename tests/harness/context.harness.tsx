@@ -3,6 +3,7 @@ import { describe, expect, fn, it, render, waitFor } from 'nitro-ui-harness'
 import type { OutboxItem, PlanSummary, Server, Session, Turn } from '../../src/core/contract'
 import { ChatMenu } from '../../src/ui/ChatMenu'
 import { TitleCapsule } from '../../src/ui/kit'
+import { LongChatNotice } from '../../src/ui/LongChat'
 import { createScreen, Tree } from './screen'
 
 const server = { url: 'http://demo', token: '', name: 'Demo' } as Server
@@ -118,5 +119,27 @@ describe('context', () => {
     await render(<Tree ref={screen.ref}>{menu('idle', undefined, true)}</Tree>)
     expect(screen.has('Compact')).toBe(false)
     expect(screen.has('Clear')).toBe(true)
+  })
+
+  it('asks for the last answer again, shorter, once', async () => {
+    const screen = createScreen()
+    const onReask = fn((_: string) => {})
+    await render(<Tree ref={screen.ref}>{cloneElement(menu('idle'), { onReask })}</Tree>)
+    await screen.tap('Shorter answer')
+    await screen.tap('Shorter answer')
+    expect(onReask).toHaveBeenCalledTimes(1)
+    expect(onReask.mock.calls[0]![0]).toContain('About your last reply')
+  })
+
+  it('sends a long chat on with a clean context once, and dismisses the row after that', async () => {
+    const screen = createScreen()
+    const send = fn(async () => ({ state: 'sent' }) as OutboxItem)
+    const longDismiss = fn(async () => ({ ok: true, data: { ok: true } }))
+    await render(<Tree ref={screen.ref}><LongChatNotice api={{ longDismiss } as never} outbox={{ send, items: () => [] } as never} session="claude-demo" card={{ title: 'This chat is long', text: 'Compacted 4 times, so early details are lost.' }} link={() => 'live'} /></Tree>)
+    expect(screen.text()).toContain('Compacted 4 times')
+    await screen.tap('Continue fresh')
+    await waitFor(() => expect(longDismiss).toHaveBeenCalledTimes(1))
+    await screen.tap('Continue fresh')
+    expect(send).toHaveBeenCalledTimes(1)
   })
 })

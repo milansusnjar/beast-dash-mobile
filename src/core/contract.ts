@@ -620,6 +620,7 @@ export interface ClaudeInfo {
   usage?: SessionUsage | null;
   waitingOn?: WaitingOn | null;
   bgTasks?: BackgroundTask[];
+  long?: { compacts: number };
 }
 
 export interface RunnerStatus {

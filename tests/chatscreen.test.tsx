@@ -131,7 +131,7 @@ function mount(element: ReactNode) {
 const S = 'claude-demo'
 const item = (more: Partial<OutboxItem> = {}) => ({ id: '1', text: 'hi', mode: 'now', state: 'sent', error: null, ...more }) as OutboxItem
 
-function phone({ state: first, waiting = 0, demo = false, draft = '', attached = 0, uploads = false, removed = false, questions = [], answers = 0, auth, claude, planAuto, codex = false }: { planAuto?: Record<string, unknown>; auth?: Record<string, unknown>; claude?: Record<string, unknown>; codex?: boolean; state?: Partial<ChatState>; waiting?: number; demo?: boolean; draft?: string; attached?: number; uploads?: boolean; removed?: boolean; questions?: string[]; answers?: number } = {}) {
+function phone({ state: first, waiting = 0, demo = false, draft = '', attached = 0, uploads = false, removed = false, questions = [], answers = 0, auth, claude, planAuto, codex = false, link = 'live' }: { link?: string; planAuto?: Record<string, unknown>; auth?: Record<string, unknown>; claude?: Record<string, unknown>; codex?: boolean; state?: Partial<ChatState>; waiting?: number; demo?: boolean; draft?: string; attached?: number; uploads?: boolean; removed?: boolean; questions?: string[]; answers?: number } = {}) {
   const listeners = new Set<(session: string) => void>()
   const changed = () => {
     for (const listener of [...listeners]) listener(S)
@@ -152,6 +152,7 @@ function phone({ state: first, waiting = 0, demo = false, draft = '', attached =
     stop: mock(async () => {}), older: mock(async () => {}), cancel: mock(nothing), back: mock(nothing), menu: mock(nothing), next: mock((_: string) => {}), questions: mock((_: string) => {}), retry: mock(nothing), leave: mock(nothing), copy: mock((_: string) => {}),
     signIn: mock((_: string) => {}), sendAgain: mock(async (_: string[]) => ({ ok: true }) as SendAgain), dismiss: mock(async (_: string) => ({ ok: true }) as SendAgain),
     auto: mock(async (_: string, __: string, ___: boolean): Promise<PlanTurned> => ({ ok: true, note: null })),
+    fresh: mock(async (_: string, __: string, ___: string) => item()), dismissLong: mock(async (_: string) => ({ ok: true, data: { ok: true } })),
   }
   const settings = { accountLabels: { personal: 'Personal' }, accounts: codex ? [{ id: 'personal', provider: 'codex' }] : [] }
   const dash = planAuto ? { projects: [], settings, claude: { planAuto: { [S]: { topic: 'cart', tries: 0, ...planAuto } } } } : auth ? { projects: [], settings, claude: { auth } } : removed ? { projects: [] } : null
@@ -167,10 +168,10 @@ function phone({ state: first, waiting = 0, demo = false, draft = '', attached =
   }
   const quiet = { phase: 'idle', startedAt: null, note: null, error: null, canRetry: false }
   const props = {
-    name: S, ports: {}, server: { url: 'https://beast.invalid', token: '' }, api: {}, asks: {}, media: {}, copy: calls.copy,
-    connection: { subscribe, sessions: () => sessions, state: () => dash, link: () => 'live', retry: calls.retry },
+    name: S, ports: {}, server: { url: 'https://beast.invalid', token: '' }, api: { longDismiss: calls.dismissLong }, asks: {}, media: {}, copy: calls.copy,
+    connection: { subscribe, sessions: () => sessions, state: () => dash, link: () => link, retry: calls.retry },
     chat: { subscribe, state: () => state, open: nothing, close: nothing, older: calls.older, send: calls.send, stop: calls.stop },
-    outbox: { draft: () => text, setDraft: (_: string, value: string) => { text = value; changed() }, subscribe },
+    outbox: { draft: () => text, setDraft: (_: string, value: string) => { text = value; changed() }, subscribe, send: calls.fresh, items: () => [] },
     attachments: {
       subscribe, list: () => files, waiting: () => uploads, cancelSend: calls.cancel,
       send: async (read: () => string, deliver: (message: string) => Promise<unknown>) => { await deliver(read().trim()); return { sent: true } },
@@ -763,6 +764,50 @@ describe('a login that expired', () => {
   test('says nothing without the logins of the server, or for a chat of an API provider', () => {
     expect(phone({ claude: {} }).names()).not.toContain('Sign in')
     expect(phone({ auth: expired, claude: { apiProvider: 'x' } }).names()).not.toContain('Sign in')
+  })
+})
+
+describe('a chat that compacted too often', () => {
+  const long = { long: { compacts: 4 } }
+
+  test('says so above the message box, continues fresh once and then dismisses', async () => {
+    const p = phone({ claude: long, draft: 'half a message' })
+    expect(p.says('This chat is long')).toBe(true)
+    expect(p.says('Compacted 4 times, so early details are lost.')).toBe(true)
+    p.tap('Continue fresh')
+    await wait()
+    p.flush()
+    p.tap('Continue fresh')
+    await wait()
+    expect(p.calls.fresh.mock.calls).toEqual([[S, SHARED_CHAT.CONTINUE_FRESH, 'now']])
+    expect(p.calls.dismissLong.mock.calls).toEqual([[S]])
+    expect(p.draft()).toBe('half a message')
+  })
+
+  test('is not dismissed when the message did not arrive, and says why', async () => {
+    const p = phone({ claude: long })
+    p.calls.fresh.mockResolvedValueOnce(item({ state: 'failed', error: 'The chat is busy' }))
+    p.tap('Continue fresh')
+    await wait()
+    p.flush()
+    expect(p.says('The chat is busy')).toBe(true)
+    expect(p.calls.dismissLong).not.toHaveBeenCalled()
+  })
+
+  test('sends nothing without a connection and says so', () => {
+    const p = phone({ claude: long, link: 'offline' })
+    p.tap('Continue fresh')
+    expect(p.says('No connection to the server')).toBe(true)
+    expect(p.calls.fresh).not.toHaveBeenCalled()
+  })
+
+  test('can be dismissed, says nothing without the field and gives way to the sign-in row', () => {
+    const p = phone({ claude: long })
+    p.tap('Dismiss')
+    expect(p.calls.dismissLong.mock.calls).toEqual([[S]])
+    expect(phone({ claude: {} }).says('This chat is long')).toBe(false)
+    const auth = { personal: { provider: 'claude', loggedIn: false, needsLogin: true, retry: [], login: null } }
+    expect(phone({ auth, claude: long }).says('This chat is long')).toBe(false)
   })
 })
 

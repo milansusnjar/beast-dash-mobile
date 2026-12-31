@@ -46,6 +46,7 @@ export interface Api {
   signInCode(account: string, id: string, code: string): Promise<Reply<WriteReply>>;
   signInCancel(account: string): Promise<Reply<WriteReply>>;
   sendFailed(session: string, dismiss?: boolean): Promise<Reply<WriteReply>>;
+  longDismiss(session: string): Promise<Reply<WriteReply>>;
   plans(): Promise<Reply<{ plans: PlanSummary[] }>>;
   plan(id: string): Promise<Reply<PlanDetail>>;
   planAnswer(id: string, q: string, text: string): Promise<Reply<WriteReply>>;
@@ -127,6 +128,7 @@ export function createApi(ports: Pick<Ports, 'http' | 'after'>, server: Pick<Ser
     signInCode: (account, id, code) => post('auth/code', { account, id, code }),
     signInCancel: account => post('auth/cancel', { account }),
     sendFailed: (session, dismiss) => post('auth/retry', { session, dismiss }, NEW_CHAT_MS),
+    longDismiss: session => post('claude-long-dismiss', { session }),
     plans: () => get('plans'),
     appVersions: () => get('app-update'),
     plan: id => get(`plan/${id.split('/').map(encodeURIComponent).join('/')}`),

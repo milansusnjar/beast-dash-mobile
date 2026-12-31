@@ -15,6 +15,7 @@ import { pictureLoader } from '../core/pictures'
 import { planOf, planRunOf, type Plans } from '../core/plans'
 import { picturesOf, removedRowsOf, rowsOf } from '../core/rows'
 import type { Sides } from '../core/side'
+import SHARED_CHAT from '../core/shared-chat.cjs'
 import { signInCard, type SignIns } from '../core/signin'
 import type { Pickers } from './Attachments'
 import { ChatLive, type Chrome, chromeOf, ComposerHeight, setWindowBottom } from './chatChrome'
@@ -28,6 +29,7 @@ import { nextWaiting } from './next'
 import { PlanRunLine } from './PlanRun'
 import { rowRenderers, type RowActions } from './rows'
 import { openLink } from './rows/actions'
+import { LongChatNotice } from './LongChat'
 import { SignInNotice } from './SignIn'
 import { FindContext } from './rows/found'
 import { Ask, type AskActions } from './rows/Ask'
@@ -382,6 +384,7 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
   }
   const run = planRunOf(dash, sessions, plan, name, state.working)
   const card = signIn && !removed ? signInCard(dash, session) : null
+  const long = card || removed ? null : SHARED_CHAT.longChat(session?.claude)
   const aside = side && !removed && side.sides.allowed(name) ? side : undefined
   const openAside = (question: string) => {
     Keyboard.dismiss()
@@ -482,6 +485,7 @@ export function ChatScreen({ name, ports, server, connection, plans, chat, api, 
                     signIn!.open(account)
                   }}
                 />}
+                {long && <LongChatNotice key={`${name}:${session!.claude!.sessionId}`} api={api} outbox={outbox} session={name} card={long} link={connection.link} />}
               </>}
             />
           )}

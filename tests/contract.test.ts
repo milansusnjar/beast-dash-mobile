@@ -177,6 +177,7 @@ async function walk(ports: Pick<Ports, 'http' | 'after'>, server: Pick<Server, '
   await api.pull('acme/shop', 1);
   await api.appVersions();
   await api.sendFailed(idle, true);
+  await api.longDismiss(idle);
   const started = await api.signInStart('personal');
   for (let i = 0; i < 40 && found === 200 && !(await stateOf()).claude.auth?.personal?.login?.url; i++) await new Promise(next => setTimeout(next, 50));
   await api.signInCode('personal', started.ok ? started.data.login.id : '', 'GOOD');
@@ -336,6 +337,7 @@ describe('the routes', () => {
       signInCode: () => api.signInCode('a', 'b', 'c'),
       signInCancel: () => api.signInCancel('a'),
       sendFailed: () => api.sendFailed('a', true),
+      longDismiss: () => api.longDismiss('a'),
       plans: () => api.plans(),
       plan: () => api.plan('a/b'),
       planAnswer: () => api.planAnswer('a/b', 'c', 'd'),

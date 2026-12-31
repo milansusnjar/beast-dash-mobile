@@ -534,6 +534,11 @@ const WRITES = {
     setClaude(b.session, { seenAt: Date.now(), unseen: false });
     return [200, { ok: true, seenAt: claudeOf(b.session).seenAt }];
   },
+  'claude-long-dismiss'(b) {
+    if (!files[b.session]) return [404, { ok: false, error: 'unknown chat' }];
+    setClaude(b.session, { long: undefined });
+    return [200, { ok: true }];
+  },
   'transcribe/warm'() {
     if (!voice.loaded && !voice.starting) { voice.starting = true; setTimeout(() => Object.assign(voice, { loaded: true, starting: false }), WARM_MS); }
     return [200, { ok: true, onDemand: true, ...voice }];

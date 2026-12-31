@@ -680,6 +680,11 @@ export function createDemo(base: DemoBase): Demo {
       }),
     'chat-new': createChat,
     'side-open': openSide,
+    'claude-long-dismiss': body =>
+      inChat(body, room => {
+        update(room, { long: undefined });
+        return [200, { ok: true }];
+      }),
     stop: body => {
       endChat(String(body.session));
       return [200, { ok: true }];

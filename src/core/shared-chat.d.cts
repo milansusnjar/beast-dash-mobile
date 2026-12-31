@@ -114,6 +114,11 @@ declare namespace SHARED_CHAT {
     id: 'shorter' | 'simpler';
     label: string;
   }
+
+  interface LongChat {
+    title: string;
+    text: string;
+  }
 }
 
 declare const SHARED_CHAT: {
@@ -162,6 +167,8 @@ declare const SHARED_CHAT: {
   signInCard(auth: Record<string, SHARED_CHAT.Auth> | null | undefined, name: string, chat: SHARED_CHAT.AuthChat | null | undefined): SHARED_CHAT.SignInCard | null;
   REASKS: SHARED_CHAT.Reask[];
   reask(id: SHARED_CHAT.Reask['id'], reply: string, last: boolean): string;
+  longChat(claude: { long?: { compacts: number } | null } | null | undefined): SHARED_CHAT.LongChat | null;
+  CONTINUE_FRESH: string;
 };
 
 export = SHARED_CHAT;
