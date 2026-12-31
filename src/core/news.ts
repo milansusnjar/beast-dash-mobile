@@ -8,6 +8,14 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 26123107,
+    date: '31 December 2026',
+    items: [
+      { title: 'Shorter or simpler', text: 'The chat menu can ask for the last answer again, shorter or in simpler words.' },
+      { title: 'A chat that got too long', text: 'It says so above the message box, and one tap goes on with a clean context.' },
+    ],
+  },
+  {
     build: 26123106,
     date: '31 December 2026',
     items: [
