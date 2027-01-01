@@ -18,7 +18,7 @@ android {
     applicationId = "com.milanblaz.beastdash"
     minSdk = 26
     targetSdk = 36
-    versionCode = 26123107
+    versionCode = 27010101
     versionName = "0.3.0"
   }
   signingConfigs {

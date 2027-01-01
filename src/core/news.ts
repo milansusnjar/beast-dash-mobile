@@ -8,6 +8,13 @@ export interface Release {
 
 export const RELEASES: [Release, ...Release[]] = [
   {
+    build: 27010101,
+    date: '1 January 2027',
+    items: [
+      { title: 'Connects sooner', text: 'The app asks your dashboard for everything at once, so your chats are live a moment earlier when you open it or come back to it. You notice it most on a slow network.' },
+    ],
+  },
+  {
     build: 26123107,
     date: '31 December 2026',
     items: [
