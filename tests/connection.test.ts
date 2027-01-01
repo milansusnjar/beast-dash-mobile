@@ -684,7 +684,8 @@ describe('connection', () => {
     await settle();
     expect(connection.link()).toBe(link);
     await world.pass(HOUR);
-    expect(world.paths()).toEqual(['GET /api/version']);
+    expect(world.paths()).toEqual(['GET /api/version', 'GET /api/events']);
+    expect(world.stream().aborted).toBe(true);
     world.version = { v: 'demo', api: 1, apiMin: 1 };
     await world.go('background');
     await world.go('active');
@@ -707,7 +708,48 @@ describe('connection', () => {
     connection.start();
     await settle();
     expect(connection.link()).toBe('connecting');
-    expect(world.streams).toHaveLength(0);
+    expect(world.streams).toHaveLength(1);
+    expect(world.stream().aborted).toBe(true);
+  });
+
+  test('asks for the stream before the version has answered, and reads it only after', async () => {
+    const { world, ports } = fake();
+    let answer = () => {};
+    const held = new Promise<void>(resolve => (answer = resolve));
+    const http: Ports['http'] = async request => {
+      const response = await ports.http(request);
+      if (request.url.endsWith('/api/version')) await held;
+      return response;
+    };
+    const connection = createConnection({ ...ports, http });
+    connection.start();
+    await settle();
+    expect(world.paths()).toEqual(['GET /api/version', 'GET /api/events']);
+    await world.stream().send(frame('state', dash(1, session('one'))));
+    expect(connection.link()).toBe('connecting');
+    answer();
+    await settle();
+    expect(connection.link()).toBe('live');
+  });
+
+  test.each([
+    ['a server that is too new', { v: 'demo', api: 5, apiMin: 2 }, 200, 'app-too-old'],
+    ['a phone that is not paired', { pair: true }, 401, 'unpaired'],
+  ] as const)('%s is known while the stream has not answered', async (_, version, status, link) => {
+    const { world, ports } = fake();
+    world.version = version;
+    world.versionStatus = status;
+    let signal: AbortSignal | undefined;
+    const http: Ports['http'] = request => {
+      if (!request.url.endsWith('/api/events')) return ports.http(request);
+      signal = request.signal;
+      return new Promise(() => {});
+    };
+    const connection = createConnection({ ...ports, http });
+    connection.start();
+    await settle();
+    expect(connection.link()).toBe(link);
+    expect(signal!.aborted).toBe(true);
   });
 
   test('the stored state is shown as stale with its time', async () => {

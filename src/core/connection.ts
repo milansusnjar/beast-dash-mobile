@@ -89,7 +89,10 @@ export function createConnection(ports: Ports): Connection {
       adopt(server?.url ?? null);
       if (!server) return 'unpaired';
       const api = createApi(ports, server);
-      return (await checkVersion(api)) ?? api.events(signal);
+      const version = checkVersion(api);
+      const events = api.events(signal);
+      events.catch(() => {});
+      return (await version) ?? events;
     },
     onEvent,
     onStatus(next) {
